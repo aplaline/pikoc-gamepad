@@ -1,17 +1,17 @@
-# pico-gamepad
+# pikoc-gamepad
 
-Game controllers for [Pico](https://github.com/padcom/pico-lang): list the pads that are plugged in, open one, and ask it what it says **now**, 50 times a second if you like. A radio that works as a USB joystick (a TX16S in "Joystick (HID)" mode) is a pad.
+Game controllers for [Pikoc](https://github.com/aplaline/pikoc): list the pads that are plugged in, open one, and ask it what it says **now**, 50 times a second if you like. A radio that works as a USB joystick (a TX16S in "Joystick (HID)" mode) is a pad.
 
 Status: **Linux first** (evdev). On every other platform a program using the package builds and runs, finds no pads, and `openPad` fails with `UNSUPPORTED`; macOS and Windows backends come later behind the same API.
 
-It is the native piece behind the drone configurator's joystick reader. It doesn't depend on it and works in any Pico program.
+It is the native piece behind the drone configurator's joystick reader. It doesn't depend on it and works in any Pikoc program.
 
-It needs pico 0.10.0 or later (`std/posix`, `DataView`), and reads sysfs through [pico-linux-sysfs](https://github.com/padcom/pico-linux-sysfs).
+It needs pikoc 0.15.0 or later (`std/posix`, `DataView`), and reads sysfs through [pikoc-linux-sysfs](https://github.com/aplaline/pikoc-linux-sysfs).
 
 ## Use
 
-```pico
-import { listPads, openPad } from "padcom/pico-gamepad"
+```pikoc
+import { listPads, openPad } from "padcom/pikoc-gamepad"
 
 const pads = await listPads()                 // joysticks only; nothing is opened
 for (const p of pads) {
@@ -49,25 +49,25 @@ The desktop gives the logged-in user the joystick (a `uaccess` ACL); **this pack
 `examples/pad-monitor.pi`:
 
 ```sh
-pico run examples/pad-monitor.pi                   # lists the pads
-pico run examples/pad-monitor.pi -- 0              # prints the first one, 10 times a second, until it is unplugged
-pico run examples/pad-monitor.pi -- --watch        # tells what is plugged in and out
+pikoc run examples/pad-monitor.pi                   # lists the pads
+pikoc run examples/pad-monitor.pi -- 0              # prints the first one, 10 times a second, until it is unplugged
+pikoc run examples/pad-monitor.pi -- --watch        # tells what is plugged in and out
 ```
 
 ## Check on a real radio
 
 The unit tests run without hardware. To check a real device, with the radio in USB "Joystick (HID)" mode:
 
-1. `pico run examples/pad-monitor.pi` lists it (before any stick is moved), with 8 axes and 24 buttons for a TX16S.
-2. `pico run examples/pad-monitor.pi -- 0`: every stick, pot and switch moves a bar, **axes 4 and 7 as well** (the browser never shows them), the buttons show their number. Pull the cable: the line `DISCONNECTED: ... no such device (ENODEV)` and the program ends.
-3. `pico run examples/pad-monitor.pi -- --watch`: plug the radio in: `added`; pull it out: `removed`.
+1. `pikoc run examples/pad-monitor.pi` lists it (before any stick is moved), with 8 axes and 24 buttons for a TX16S.
+2. `pikoc run examples/pad-monitor.pi -- 0`: every stick, pot and switch moves a bar, **axes 4 and 7 as well** (the browser never shows them), the buttons show their number. Pull the cable: the line `DISCONNECTED: ... no such device (ENODEV)` and the program ends.
+3. `pikoc run examples/pad-monitor.pi -- --watch`: plug the radio in: `added`; pull it out: `removed`.
 
 `spike/` is the program the first measurements on a real TX16S were made with (`spike/RUNSHEET.md`): permissions, identity, the 8 axes, the order of the buttons, the jitter of a 50 Hz poll, the unplug, the lag of the ACL.
 
 ## Tests
 
 ```sh
-pico test .
+pikoc test .
 ```
 
 No hardware, no `/dev/input` and no privilege: canned `ioctl` answers (`EVIOCGABS`, `EVIOCGKEY`, ...) over a made-up sysfs and /dev tree for the Linux backend, a fake system for the pad, the watch and the hot-plug, the kernel's own ioctl numbers checked against known values.

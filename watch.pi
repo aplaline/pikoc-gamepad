@@ -63,13 +63,29 @@ function waitingFor(waiting: Waiting[], path: string): bool {
 /// Tells `handler` what is plugged in now (every pad that is there is `added` at once), and then every change: `added` (it can be
 /// opened), `removed`, and `denied` (it cannot be opened, even after `denyAfterMs`). A node that is not a pad's to open (`NOT_A_PAD`)
 /// is `denied` at once. The handler must not throw.
-export function watchPads(handler: (e: PadEvent) => void, options: WatchOptions = {}, system: PadSystem = defaultSystem()): PadWatch {
+export function watchPads(
+  handler: (e: PadEvent) => void,
+  options: WatchOptions = {},
+  system: PadSystem = defaultSystem()
+): PadWatch {
   const watch = new PadWatch()
-  watch.running = run(watch, handler, options.intervalMs ?? 100, options.denyAfterMs ?? 2000, system)
+  watch.running = run(
+    watch,
+    handler,
+    options.intervalMs ?? 100,
+    options.denyAfterMs ?? 2000,
+    system
+  )
   return watch
 }
 
-async function run(watch: PadWatch, handler: (e: PadEvent) => void, intervalMs: int, denyAfterMs: int, system: PadSystem): Promise<void> {
+async function run(
+  watch: PadWatch,
+  handler: (e: PadEvent) => void,
+  intervalMs: int,
+  denyAfterMs: int,
+  system: PadSystem
+): Promise<void> {
   const known: PadInfo[] = []
   const denied: PadInfo[] = []
   const waiting: Waiting[] = []
@@ -92,7 +108,13 @@ async function run(watch: PadWatch, handler: (e: PadEvent) => void, intervalMs: 
 
 /// One look: new pads are tried, the waiting ones tried again, and what has gone is told.
 async function look(
-  now: PadInfo[], known: PadInfo[], denied: PadInfo[], waiting: Waiting[], handler: (e: PadEvent) => void, denyAfterMs: int, system: PadSystem,
+  now: PadInfo[],
+  known: PadInfo[],
+  denied: PadInfo[],
+  waiting: Waiting[],
+  handler: (e: PadEvent) => void,
+  denyAfterMs: int,
+  system: PadSystem
 ): Promise<void> {
   // (a pad that was unplugged and another plugged in between two looks, at the same path: the old one is gone, the new one is new)
   replaced(now, known, true, handler)
@@ -143,11 +165,17 @@ function findAt(pads: PadInfo[], path: string): PadInfo? {
 /// handed out again is another pad, and one that is not told as such is a pad that reads DISCONNECTED for ever and a new one that nobody
 /// knows).
 function same(a: PadInfo, b: PadInfo): bool {
-  return a.path == b.path && a.id == b.id && a.phys == b.phys && a.uniq == b.uniq && a.vendor == b.vendor && a.product == b.product
+  return a.path == b.path && a.id == b.id && a.phys == b.phys && a.uniq == b.uniq &&
+    a.vendor == b.vendor && a.product == b.product
 }
 
 /// What is in `list` at the path of a pad that is there now but is not the same pad is dropped, and told as gone when `tell`.
-function replaced(now: PadInfo[], list: PadInfo[], tell: bool, handler: (e: PadEvent) => void): void {
+function replaced(
+  now: PadInfo[],
+  list: PadInfo[],
+  tell: bool,
+  handler: (e: PadEvent) => void
+): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const current = findAt(now, list[i].path)
     if (current != null && !same(list[i], current!)) {

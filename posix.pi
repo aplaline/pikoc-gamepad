@@ -1,6 +1,16 @@
 // The device calls a pad needs (Linux), on std/posix's shared declarations (`open`, `ioctl`, `errno`, …): an ioctl's third
 // argument is the buffer's address (`ptr.bytes`). Nothing here knows what a joystick is.
-import { EINTR, O_CLOEXEC, O_NONBLOCK, O_RDONLY, close, errno, errnoMessage, ioctl, open } from "std/posix"
+import {
+  EINTR,
+  O_CLOEXEC,
+  O_NONBLOCK,
+  O_RDONLY,
+  close,
+  errno,
+  errnoMessage,
+  ioctl,
+  open
+} from "std/posix"
 
 export { errno } from "std/posix"
 

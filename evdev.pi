@@ -8,7 +8,17 @@ import { eventNodes, sysfsOf } from "./sysfs"
 import {
   ABSINFO_BYTES, ABS_MAX, EV_ABS, EV_KEY, EV_REL, KEY_MAX, absName, eviocgabs, eviocgbit, eviocgid, eviocgkey, eviocgname, hex,
 } from "./ioctl"
-import { chromiumId, classify, codesOf, cText, joydevButtonOrder, padIds, parseAbsInfo, parseId, testBit } from "./decode"
+import {
+  chromiumId,
+  classify,
+  codesOf,
+  cText,
+  joydevButtonOrder,
+  padIds,
+  parseAbsInfo,
+  parseId,
+  testBit
+} from "./decode"
 import { ask, closeFd, openRead } from "./posix"
 import { AxisInfo, OpenedPad, PadDevice, PadError, PadInfo, PadSystem } from "./types"
 
@@ -57,7 +67,14 @@ export class LinuxDevice implements PadDevice {
   readonly keys: Uint8Array = new Uint8Array(KEY_MAX / 8 + 1)
   closed: bool = false
 
-  constructor(fd: int, path: string, axisCodes: int[], buttonCodes: int[], ioctl: Ioctl, closer: Closer = closeFd) {
+  constructor(
+    fd: int,
+    path: string,
+    axisCodes: int[],
+    buttonCodes: int[],
+    ioctl: Ioctl,
+    closer: Closer = closeFd
+  ) {
     this.fd = fd
     this.path = path
     this.axisCodes = axisCodes
@@ -123,7 +140,13 @@ export class LinuxSystem implements PadSystem {
   readonly opener: Opener
   readonly closer: Closer
 
-  constructor(sysfs: string = "/sys", dev: string = "/dev", ioctl: Ioctl = ask, opener: Opener = openRead, closer: Closer = closeFd) {
+  constructor(
+    sysfs: string = "/sys",
+    dev: string = "/dev",
+    ioctl: Ioctl = ask,
+    opener: Opener = openRead,
+    closer: Closer = closeFd
+  ) {
     this.sysfs = sysfs
     this.dev = dev
     this.ioctl = ioctl
@@ -209,9 +232,22 @@ export class LinuxSystem implements PadSystem {
         throw errorOf(`${info.path}: EVIOCGABS(${absName(code)})`, r)
       }
       const a = parseAbsInfo(buf)
-      axes.push({ index: i, code: code, name: absName(code), minimum: a.minimum, maximum: a.maximum, flat: a.flat, fuzz: a.fuzz })
+      axes.push(
+        {
+          index: i,
+          code: code,
+          name: absName(code),
+          minimum: a.minimum,
+          maximum: a.maximum,
+          flat: a.flat,
+          fuzz: a.fuzz
+        }
+      )
     }
-    return { axes: axes, device: new LinuxDevice(fd, info.path, info.axisCodes, info.buttonCodes, ioctl, release) }
+    return {
+      axes: axes,
+      device: new LinuxDevice(fd, info.path, info.axisCodes, info.buttonCodes, ioctl, release)
+    }
   }
 }
 
@@ -252,7 +288,12 @@ function whoIsThere(fd: int, info: PadInfo, call: Ioctl): PadError? {
   call(fd, eviocgbit(0, types.length), types)
   call(fd, eviocgbit(EV_ABS, abs.length), abs)
   call(fd, eviocgbit(EV_KEY, keys.length), keys)
-  const kind = classify(testBit(types, EV_ABS), testBit(types, EV_REL), codesOf(abs, ABS_MAX), codesOf(keys, KEY_MAX))
+  const kind = classify(
+    testBit(types, EV_ABS),
+    testBit(types, EV_REL),
+    codesOf(abs, ABS_MAX),
+    codesOf(keys, KEY_MAX)
+  )
   if (kind != "joystick") {
     return new PadError("NOT_A_PAD", `${info.path} is a ${kind} now, not a joystick: let go`)
   }

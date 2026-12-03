@@ -117,7 +117,15 @@ class Kernel {
   }
 }
 
-async function input(sysfs: string, name: string, vendor: string, product: string, kind: string, uniq: string, phys: string): Promise<void> throws Error {
+async function input(
+  sysfs: string,
+  name: string,
+  vendor: string,
+  product: string,
+  kind: string,
+  uniq: string,
+  phys: string
+): Promise<void> throws Error {
   const dir = `${sysfs}/class/input/${name}/device`
   await mkdir(`${dir}/id`, true)
   await mkdir(`${dir}/capabilities`, true)
@@ -140,15 +148,31 @@ async function input(sysfs: string, name: string, vendor: string, product: strin
 
 /// A tree with a keyboard (event3), the radio (event11) and a second node whose device file is missing (event12).
 async function tree(): Promise<string> throws Error {
-  const root = `/tmp/pico-gamepad-${getpid()}`
+  const root = `/tmp/pikoc-gamepad-${getpid()}`
   if (await exists(root)) {
     await remove(root, true)
   }
   const sysfs = `${root}/sys`
   await mkdir(`${root}/dev/input`, true)
   await input(sysfs, "event3", "203a", "fffb", "keyboard", "", "isa0060/serio0/input0")
-  await input(sysfs, "event11", "1209", "4f54", "radio", "00000000001B", "usb-0000:00:03.0-2.1/input0")
-  await input(sysfs, "event12", "1209", "4f54", "radio", "00000000001C", "usb-0000:00:03.0-2.2/input0")
+  await input(
+    sysfs,
+    "event11",
+    "1209",
+    "4f54",
+    "radio",
+    "00000000001B",
+    "usb-0000:00:03.0-2.1/input0"
+  )
+  await input(
+    sysfs,
+    "event12",
+    "1209",
+    "4f54",
+    "radio",
+    "00000000001C",
+    "usb-0000:00:03.0-2.2/input0"
+  )
   await writeText(`${root}/dev/input/event3`, "")
   await writeText(`${root}/dev/input/event11`, "")
   await writeText(`${root}/dev/input/js1`, "")
@@ -357,7 +381,12 @@ async function codesThatAreNotCodesAreRefusedBeforeAnythingIsOpened(): Promise<v
 }
 
 /// The code of what opening a pad made of `info` with these axis and button codes comes to ("ok" when it opens).
-async function openWithCodes(info: PadInfo, system: LinuxSystem, axes: int[], buttons: int[]): Promise<string> throws Error {
+async function openWithCodes(
+  info: PadInfo,
+  system: LinuxSystem,
+  axes: int[],
+  buttons: int[]
+): Promise<string> throws Error {
   const made: PadInfo = { ...info, axisCodes: axes, buttonCodes: buttons }
   try {
     const pad = await openPad(made, system)
@@ -398,7 +427,9 @@ function errnosBecomeCodes(): void {
   expect(errorOf("read", -9).code).toBe("CLOSED")
   expect(errorOf("read", -5).code).toBe("IO")
   expect(errorOf("read", -25).code).toBe("IO")
-  expect(errorOf("open /dev/input/event3", -13).message).toBe("open /dev/input/event3: permission denied (EACCES)")
+  expect(errorOf("open /dev/input/event3", -13).message).toBe(
+    "open /dev/input/event3: permission denied (EACCES)"
+  )
   expect(errorOf("read", -19).errno).toBe(19)
 }
 
@@ -414,10 +445,22 @@ describe("the Linux backend over a made-up tree", () => {
   it("lists the joysticks only, without opening anything", onlyJoysticksAreListed)
   it("never opens a keyboard, whatever it is asked", aKeyboardIsNeverOpened)
   it("reads a pad by asking the kernel its state now", aPadIsReadByAskingTheKernelItsStateNow)
-  it("says DISCONNECTED at the next read once the device is gone", anUnpluggedPadIsDisconnectedAtTheNextRead)
-  it("lets go of a node that is another device by the time it is open, asking only who it is", aNodeThatChangedIdentityBetweenTheListingAndTheOpenIsLetGo)
-  it("lets go of every descriptor it opened: after a mismatch, a failing read, and close()", everyDescriptorThatIsOpenedIsLetGoOf)
-  it("refuses codes that are not codes before anything is opened", codesThatAreNotCodesAreRefusedBeforeAnythingIsOpened)
+  it(
+    "says DISCONNECTED at the next read once the device is gone",
+    anUnpluggedPadIsDisconnectedAtTheNextRead
+  )
+  it(
+    "lets go of a node that is another device by the time it is open, asking only who it is",
+    aNodeThatChangedIdentityBetweenTheListingAndTheOpenIsLetGo
+  )
+  it(
+    "lets go of every descriptor it opened: after a mismatch, a failing read, and close()",
+    everyDescriptorThatIsOpenedIsLetGoOf
+  )
+  it(
+    "refuses codes that are not codes before anything is opened",
+    codesThatAreNotCodesAreRefusedBeforeAnythingIsOpened
+  )
   it("says NOT_FOUND for a device file that is not there", aNodeThatIsGoneIsNotFound)
   it("finds nothing without sysfs or /dev", nothingIsFoundWithoutSysfsOrDev)
 })

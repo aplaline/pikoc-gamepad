@@ -160,7 +160,12 @@ function devicesAreToldApartByTheirCapabilities(): void {
   const stick = range(0, 7)
   expect(classify(true, false, stick, range(BTN_JOYSTICK, BTN_JOYSTICK + 15))).toBe("joystick")
   // (the TX16S: 24 buttons from BTN_SOUTH, then BTN_TRIGGER_HAPPY)
-  expect(classify(true, false, stick, range(BTN_GAMEPAD, BTN_GAMEPAD + 15).concat(range(0x2c0, 0x2c7)))).toBe("joystick")
+  expect(classify(
+    true,
+    false,
+    stick,
+    range(BTN_GAMEPAD, BTN_GAMEPAD + 15).concat(range(0x2c0, 0x2c7))
+  )).toBe("joystick")
   expect(classify(false, false, [], range(1, 120))).toBe("keyboard")
   expect(classify(false, true, [], [BTN_MOUSE, BTN_MOUSE + 1, BTN_MOUSE + 2])).toBe("mouse")
   expect(classify(true, false, [0, 1, 0x35, 0x36], [BTN_TOUCH, 0x145, 0x14d])).toBe("touchpad")
@@ -177,16 +182,36 @@ function buttonsComeInJoydevsOrderNotPlainAscending(): void {
 
 function idsAreStableAndUnique(): void {
   // one radio with a serial number
-  expect(padIds([0x1209], [0x4f54], ["00000000001B"], ["usb-0000:00:03.0-2.1/input0"]).join("|")).toBe("1209:4f54#00000000001B")
+  expect(padIds(
+    [0x1209],
+    [0x4f54],
+    ["00000000001B"],
+    ["usb-0000:00:03.0-2.1/input0"]
+  ).join("|")).toBe("1209:4f54#00000000001B")
   // no serial number, or all zeros: just the vendor and the product
   expect(padIds([0x1209], [0x4f54], [""], ["usb-1"]).join("|")).toBe("1209:4f54")
   expect(padIds([0x1209], [0x4f54], ["0000"], ["usb-1"]).join("|")).toBe("1209:4f54")
   // two identical radios without serial numbers: told apart by where they are plugged in
-  expect(padIds([0x1209, 0x1209], [0x4f54, 0x4f54], ["", ""], ["usb-1", "usb-2"]).join("|")).toBe("1209:4f54@usb-1|1209:4f54@usb-2")
+  expect(padIds(
+    [0x1209, 0x1209],
+    [0x4f54, 0x4f54],
+    ["", ""],
+    ["usb-1", "usb-2"]
+  ).join("|")).toBe("1209:4f54@usb-1|1209:4f54@usb-2")
   // two identical radios with their own serial numbers need no port
-  expect(padIds([0x1209, 0x1209], [0x4f54, 0x4f54], ["A", "B"], ["usb-1", "usb-2"]).join("|")).toBe("1209:4f54#A|1209:4f54#B")
+  expect(padIds(
+    [0x1209, 0x1209],
+    [0x4f54, 0x4f54],
+    ["A", "B"],
+    ["usb-1", "usb-2"]
+  ).join("|")).toBe("1209:4f54#A|1209:4f54#B")
   // another pad does not change a pad's id
-  expect(padIds([0x1209, 0x045e], [0x4f54, 0x028e], ["", ""], ["usb-1", "usb-2"]).join("|")).toBe("1209:4f54|045e:028e")
+  expect(padIds(
+    [0x1209, 0x045e],
+    [0x4f54, 0x028e],
+    ["", ""],
+    ["usb-1", "usb-2"]
+  ).join("|")).toBe("1209:4f54|045e:028e")
 }
 
 describe("the evdev and joydev numbers", () => {
@@ -199,13 +224,22 @@ describe("what the kernel answers", () => {
   it("has an id of four u16, and the browser's id of it", whatTheKernelSaysOfAnIdIsDecoded)
   it("has an absinfo of six s32 with their signs", anAbsInfoIsDecodedWithItsSigns)
   it("has text that ends at the NUL", textIsCutAtTheNul)
-  it("has capabilities in sysfs, readable without opening the device", sysfsCapabilitiesAreReadWithoutOpeningTheDevice)
+  it(
+    "has capabilities in sysfs, readable without opening the device",
+    sysfsCapabilitiesAreReadWithoutOpeningTheDevice
+  )
   it("has errnos that are named", errnosAreNamed)
 })
 
 describe("what is made of it", () => {
-  it("is -1 to 1 from the declared range and nothing else", normalisationIsTheDeclaredRangeAndNothingElse)
-  it("tells a joystick from a keyboard, a mouse and a touchpad", devicesAreToldApartByTheirCapabilities)
+  it(
+    "is -1 to 1 from the declared range and nothing else",
+    normalisationIsTheDeclaredRangeAndNothingElse
+  )
+  it(
+    "tells a joystick from a keyboard, a mouse and a touchpad",
+    devicesAreToldApartByTheirCapabilities
+  )
   it("numbers the buttons the way joydev does", buttonsComeInJoydevsOrderNotPlainAscending)
   it("gives every pad an id that is stable and unique", idsAreStableAndUnique)
 })

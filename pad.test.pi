@@ -8,7 +8,18 @@ const RADIO = "/dev/input/event11"
 
 function radio(): FakeSystem {
   const system = new FakeSystem()
-  system.plug(fakeInfo("OpenTX Radiomaster TX16S Joystick", 0x1209, 0x4f54, 8, 24, "00000000001B", "usb-0000:00:03.0-2.1/input0", RADIO))
+  system.plug(
+    fakeInfo(
+      "OpenTX Radiomaster TX16S Joystick",
+      0x1209,
+      0x4f54,
+      8,
+      24,
+      "00000000001B",
+      "usb-0000:00:03.0-2.1/input0",
+      RADIO
+    )
+  )
   return system
 }
 
@@ -105,7 +116,10 @@ async function openingSaysWhyItCannot(): Promise<void> throws Error {
 
 describe("the pads of a system", () => {
   it("are listed as the system says", aListingIsWhatTheSystemSays)
-  it("say what they say now, raw and from -1 to 1 by their declared range", aStateIsWhatTheDeviceSaysNowAsRawAndNormalised)
+  it(
+    "say what they say now, raw and from -1 to 1 by their declared range",
+    aStateIsWhatTheDeviceSaysNowAsRawAndNormalised
+  )
   it("are read afresh by every state()", everyStateIsAFreshRead)
   it("say DISCONNECTED at the next read once unplugged", anUnpluggedPadIsToldAtTheNextRead)
   it("say CLOSED once closed, and let go of the device", aClosedPadSaysSoAndLetsGoOfTheDevice)

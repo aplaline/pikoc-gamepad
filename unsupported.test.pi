@@ -12,7 +12,16 @@ async function listsNothing(): Promise<void> throws Error {
 async function cannotOpenOne(): Promise<void> throws Error {
   let code = "none"
   try {
-    await new UnsupportedSystem().open(fakeInfo("Pad", 1, 2, 4, 4, "", "usb-1", "/dev/input/event3"))
+    await new UnsupportedSystem().open(fakeInfo(
+      "Pad",
+      1,
+      2,
+      4,
+      4,
+      "",
+      "usb-1",
+      "/dev/input/event3"
+    ))
   } catch (e: PadError) {
     code = e.code
   }

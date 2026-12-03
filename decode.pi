@@ -1,7 +1,15 @@
 // What the kernel's answers mean, from the bytes alone (no device, so all of it is unit-tested with canned buffers, and it builds on
 // every platform). The bitmaps are the kernel's own: bit n of the buffer is byte n / 8, bit n % 8 (the layout of a little-endian
 // machine, which x86-64 and arm64 are).
-import { BTN_DIGI, BTN_JOYSTICK, BTN_MISC, BTN_MOUSE, BTN_TOOL_FINGER, BTN_TOUCH, hex } from "./ioctl"
+import {
+  BTN_DIGI,
+  BTN_JOYSTICK,
+  BTN_MISC,
+  BTN_MOUSE,
+  BTN_TOOL_FINGER,
+  BTN_TOUCH,
+  hex
+} from "./ioctl"
 
 /// Whether bit `code` of the bitmap `buf` is set (a code past its end is not).
 export function testBit(buf: Uint8Array, code: int): bool {
@@ -77,24 +85,41 @@ export function errnoName(e: int): string {
   }
 }
 
-/// A little-endian u16 of `b` at `at`.
+/// A little-endian u16 of `b` at `at`. The kernel's structs are sized to fit, so reading past the end
+/// is a bug (a panic, not a `RangeError`).
 export function u16At(b: Uint8Array, at: int): int {
-  return new DataView(b).getUint16(at, true)
+  try {
+    return new DataView(b).getUint16(at, true)
+  } catch (e: RangeError) {
+    panic(`gamepad: ${e.message}`)
+  }
 }
 
 /// A little-endian u32 of `b` at `at`.
 export function u32At(b: Uint8Array, at: int): int {
-  return new DataView(b).getUint32(at, true)
+  try {
+    return new DataView(b).getUint32(at, true)
+  } catch (e: RangeError) {
+    panic(`gamepad: ${e.message}`)
+  }
 }
 
 /// A little-endian s32 of `b` at `at`.
 export function s32At(b: Uint8Array, at: int): int {
-  return new DataView(b).getInt32(at, true)
+  try {
+    return new DataView(b).getInt32(at, true)
+  } catch (e: RangeError) {
+    panic(`gamepad: ${e.message}`)
+  }
 }
 
 /// A little-endian s16 of `b` at `at`.
 export function s16At(b: Uint8Array, at: int): int {
-  return new DataView(b).getInt16(at, true)
+  try {
+    return new DataView(b).getInt16(at, true)
+  } catch (e: RangeError) {
+    panic(`gamepad: ${e.message}`)
+  }
 }
 
 /// `struct input_id`.
@@ -221,7 +246,12 @@ function blank(serial: string): bool {
 /// The ids of a set of pads, in the order given: `vvvv:pppp` (vendor and product, four hex digits each), then `#uniq` when the device
 /// has a serial number (not all zeros, nor empty); two pads that still share an id (identical radios without serial numbers) get
 /// `#phys` as well, so that no two pads are ever the same id. `vendors`, `products`, `uniqs` and `physs` go together.
-export function padIds(vendors: int[], products: int[], uniqs: string[], physs: string[]): string[] {
+export function padIds(
+  vendors: int[],
+  products: int[],
+  uniqs: string[],
+  physs: string[]
+): string[] {
   const base: string[] = []
   for (let i = 0; i < vendors.length; i++) {
     const serial = uniqs[i].trim()
