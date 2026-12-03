@@ -27,7 +27,9 @@ export async function who(): Promise<void> {
     }
   }
   println(`kernel ${await readOr("/proc/sys/kernel/osrelease", "?")}`)
-  println("clock: performance.now() (the runtime's monotonic clock, nanoseconds); timer: delay() (setTimeout, whole milliseconds)")
+  println(
+    "clock: performance.now() (the runtime's monotonic clock, nanoseconds); timer: delay() (setTimeout, whole milliseconds)"
+  )
 }
 
 /// Section 2: each node, with its mode, owner, device numbers, what open() says, and what sysfs and udev say of it.
@@ -51,7 +53,9 @@ export async function listNodes(nodes: Node[]): Promise<void> {
     println(`${node.path}  ${owner}  ${opened}  class=${sys.kind}  ${udevText}`)
     println(`    name "${sys.name}"  id ${idText}`)
   }
-  println("(a node that is not a joystick was opened for the permission test only and closed at once: no ioctl, no read)")
+  println(
+    "(a node that is not a joystick was opened for the permission test only and closed at once: no ioctl, no read)"
+  )
 }
 
 /// A pad that is open: what the kernel says of it.

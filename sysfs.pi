@@ -1,7 +1,7 @@
 // What /dev/input and sysfs say of the input devices without opening any of them (Linux). A keyboard's capabilities can be read here
 // without opening the keyboard: only a node that is a joystick is ever opened.
 import { readDir } from "std/fs"
-import { attributeOr, parseHex as hexOf } from "padcom/pico-linux-sysfs"
+import { attributeOr, parseHex as hexOf } from "padcom/pikoc-linux-sysfs"
 import { ABS_MAX, EV_ABS, EV_REL, KEY_MAX } from "./ioctl"
 import { classify, codesOfSysfs } from "./decode"
 
@@ -92,6 +92,11 @@ export async function sysfsOf(sysfs: string, node: string, isEvent: bool = true)
   const types = codesOfSysfs(await readOr(`${dir}/capabilities/ev`, ""), 31)
   out.abs = codesOfSysfs(await readOr(`${dir}/capabilities/abs`, ""), ABS_MAX)
   out.keys = codesOfSysfs(await readOr(`${dir}/capabilities/key`, ""), KEY_MAX)
-  out.kind = if (isEvent) classify(types.includes(EV_ABS), types.includes(EV_REL), out.abs, out.keys) else "joydev"
+  out.kind = if (isEvent) classify(
+    types.includes(EV_ABS),
+    types.includes(EV_REL),
+    out.abs,
+    out.keys
+  ) else "joydev"
   return out
 }

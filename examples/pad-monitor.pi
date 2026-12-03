@@ -1,8 +1,8 @@
 // A tiny gamepad monitor: lists the pads, opens one and prints what it says 10 times a second, until it is unplugged.
 //
-//   pico run examples/pad-monitor.pi                       lists the pads
-//   pico run examples/pad-monitor.pi -- 0                  reads the first pad (a number of the list) until it is unplugged
-//   pico run examples/pad-monitor.pi -- --watch            tells the pads that are plugged in and out (Ctrl-C ends it)
+//   pikoc run examples/pad-monitor.pi                       lists the pads
+//   pikoc run examples/pad-monitor.pi -- 0                  reads the first pad (a number of the list) until it is unplugged
+//   pikoc run examples/pad-monitor.pi -- --watch            tells the pads that are plugged in and out (Ctrl-C ends it)
 import { args, exit } from "std/process"
 import { delay } from "std/timers"
 import { Pad, PadError, PadEvent, PadInfo, listPads, openPad, watchPads } from "../index"
@@ -20,7 +20,9 @@ function bar(x: f64): string {
 async function list(): Promise<PadInfo[]> {
   const pads = await listPads()
   if (pads.length == 0) {
-    println("no gamepad found (a radio shows up when it is plugged in; on Linux the desktop gives you access to it)")
+    println(
+      "no gamepad found (a radio shows up when it is plugged in; on Linux the desktop gives you access to it)"
+    )
   }
   for (let i = 0; i < pads.length; i++) {
     const p = pads[i]

@@ -41,7 +41,9 @@ async function whatIsThereIsToldAtOnceThenTheChanges(): Promise<void> throws Err
   await until(() => told.lines.length >= 3)
   watch.stop()
   await watch.done()
-  expect(told.lines.join("|")).toBe("added /dev/input/event1|added /dev/input/event2|removed /dev/input/event1")
+  expect(told.lines.join("|")).toBe(
+    "added /dev/input/event1|added /dev/input/event2|removed /dev/input/event1"
+  )
 }
 
 async function aLagOfTheAclIsNotADenial(): Promise<void> throws Error {
@@ -153,20 +155,30 @@ async function aReplugAtTheSamePathIsAnotherPad(): Promise<void> throws Error {
   const radio = pad(1)
   // unplugged and plugged back between two looks, with another serial number
   const other = fakeInfo("Pad 1", 0x1209, 0x4f55, 8, 24, "S9", "usb-1", "/dev/input/event1")
-  expect(await toldOf([[radio], [other]])).toBe("added /dev/input/event1|removed /dev/input/event1|added /dev/input/event1")
+  expect(await toldOf([[radio], [other]])).toBe(
+    "added /dev/input/event1|removed /dev/input/event1|added /dev/input/event1"
+  )
   // the same radio on another port
   const moved = fakeInfo("Pad 1", 0x1209, 0x4f55, 8, 24, "S1", "usb-7", "/dev/input/event1")
-  expect(await toldOf([[radio], [moved]])).toBe("added /dev/input/event1|removed /dev/input/event1|added /dev/input/event1")
+  expect(await toldOf([[radio], [moved]])).toBe(
+    "added /dev/input/event1|removed /dev/input/event1|added /dev/input/event1"
+  )
   // the very same pad, looked at again: nothing new
   expect(await toldOf([[radio], [radio], [radio]])).toBe("added /dev/input/event1")
 }
 
 describe("watching what is plugged in", () => {
-  it("tells what is there at once, then every change in order", whatIsThereIsToldAtOnceThenTheChanges)
+  it(
+    "tells what is there at once, then every change in order",
+    whatIsThereIsToldAtOnceThenTheChanges
+  )
   it("does not take the lag of the ACL for a denial", aLagOfTheAclIsNotADenial)
   it("says denied, once, for a pad that never opens", aPadThatNeverOpensIsDeniedOnceAfterTheTime)
   it("tells nothing of a pad that went while it waited", aPadThatWentWhileWaitingIsNotTold)
   it("tells nothing and looks at nothing after stop", nothingIsToldAfterStop)
   it("denies at once a node that is not a pad", aNodeThatIsNotAPadIsDeniedAtOnce)
-  it("tells a replug at the same path as the old pad gone and a new one added", aReplugAtTheSamePathIsAnotherPad)
+  it(
+    "tells a replug at the same path as the old pad gone and a new one added",
+    aReplugAtTheSamePathIsAnotherPad
+  )
 })

@@ -7,7 +7,17 @@ import { run } from "./run"
 function theCommandLineIsRead(): void {
   const none = parseOptions([])
   expect(`${none.seconds} ${none.hz} ${none.joydev} ${none.watchSeconds} "${none.device}" "${none.problem}"`).toBe(`10 50 false 0 "" ""`)
-  const all = parseOptions(["--seconds", "20", "--hz", "100", "--joydev", "--device", "/dev/input/js1", "--watch", "30"])
+  const all = parseOptions([
+    "--seconds",
+    "20",
+    "--hz",
+    "100",
+    "--joydev",
+    "--device",
+    "/dev/input/js1",
+    "--watch",
+    "30"
+  ])
   expect(`${all.seconds} ${all.hz} ${all.joydev} ${all.watchSeconds} ${all.device} "${all.problem}"`).toBe(`20 100 true 30 /dev/input/js1 ""`)
 }
 

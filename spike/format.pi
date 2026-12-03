@@ -65,7 +65,12 @@ export function parseJsEvent(b: Uint8Array, at: int): JsEvent? {
   if (at < 0 || at + JS_EVENT_BYTES > b.length) {
     return null
   }
-  return { time: u32At(b, at), value: s16At(b, at + 4), kind: b.get(at + 6) as int, number: b.get(at + 7) as int }
+  return {
+    time: u32At(b, at),
+    value: s16At(b, at + 4),
+    kind: b.get(at + 6) as int,
+    number: b.get(at + 7) as int
+  }
 }
 
 /// How a run of ticks went, from the times they happened at (µs on a monotonic clock): how many, the gaps between them (mean,

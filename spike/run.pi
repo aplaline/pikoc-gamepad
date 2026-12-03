@@ -5,7 +5,7 @@ import { Node, Options, heading, nodesOf, parseOptions, sysfsOf } from "./report
 import { listNodes, poll, probeEvdev, who } from "./probe"
 import { probeJoydev, watchNodes } from "./joydev"
 
-const USAGE = "usage: pico run spike/evdev-probe.pi -- [--seconds N] [--hz N] [--device PATH] [--joydev] [--watch N]"
+const USAGE = "usage: pikoc run spike/evdev-probe.pi -- [--seconds N] [--hz N] [--device PATH] [--joydev] [--watch N]"
 
 /// Runs what the command line asks for; the exit code.
 export async function run(argv: string[]): Promise<int> throws Error {
@@ -39,7 +39,9 @@ async function joydevOf(options: Options, nodes: Node[]): Promise<int> throws Er
     }
   }
   heading("7. joydev")
-  println("no js* node that is a joystick (the kernel has no joydev for this device, or it cannot be listed)")
+  println(
+    "no js* node that is a joystick (the kernel has no joydev for this device, or it cannot be listed)"
+  )
   return 1
 }
 
@@ -54,7 +56,9 @@ async function evdevOf(options: Options, nodes: Node[]): Promise<int> throws Err
   }
   if (path == "") {
     heading("3. evdev")
-    println("no event* node that is a joystick and could be opened: see section 2 (class= and open)")
+    println(
+      "no event* node that is a joystick and could be opened: see section 2 (class= and open)"
+    )
     return 1
   }
   const pad = await probeEvdev(path)

@@ -59,7 +59,16 @@ export class FakeDevice implements PadDevice {
 }
 
 /// What a listing says of a made-up pad with `axes` axes (ABS codes 0 up) and `buttons` buttons (codes from BTN_SOUTH up).
-export function fakeInfo(name: string, vendor: int, product: int, axes: int, buttons: int, uniq: string, phys: string, path: string): PadInfo {
+export function fakeInfo(
+  name: string,
+  vendor: int,
+  product: int,
+  axes: int,
+  buttons: int,
+  uniq: string,
+  phys: string,
+  path: string
+): PadInfo {
   const axisCodes: int[] = []
   for (let i = 0; i < axes; i++) {
     axisCodes.push(i)
@@ -137,7 +146,17 @@ export class FakeSystem implements PadSystem {
         }
         const axes: AxisInfo[] = []
         for (let a = 0; a < info.axisCodes.length; a++) {
-          axes.push({ index: a, code: info.axisCodes[a], name: absName(info.axisCodes[a]), minimum: 0, maximum: 2047, flat: 127, fuzz: 7 })
+          axes.push(
+            {
+              index: a,
+              code: info.axisCodes[a],
+              name: absName(info.axisCodes[a]),
+              minimum: 0,
+              maximum: 2047,
+              flat: 127,
+              fuzz: 7
+            }
+          )
         }
         return { axes: axes, device: devices[i] }
       }
