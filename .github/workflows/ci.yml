@@ -54,7 +54,7 @@ jobs:
           pikoc fmt --check .
       - name: Lint
         if: ${{ matrix.linux }}
-        run: pikoc lint .
+        run: pikoc lint $(ls *.pi examples/*.pi spike/*.pi | grep -v '\.macos\.')
       # Off Linux the Linux backend can't be checked: it names C calls and files that other systems lack.
       - name: Lint (without the Linux-only files)
         if: ${{ !matrix.linux }}
