@@ -1,5 +1,5 @@
-// pikoc-gamepad: game controllers for Pikoc (Linux first: evdev, read by polling the kernel's state; macOS and Windows follow behind
-// the same API). A pad is listed without being opened, opened read-only, and asked what it says NOW.
+// pikoc-gamepad: game controllers for Pikoc (Linux: evdev, read by polling the kernel's state; macOS: IOKit; Windows follows behind the
+// same API). A pad is listed without being opened, opened read-only, and asked what it says NOW.
 export {
   AxisInfo,
   OpenedPad,

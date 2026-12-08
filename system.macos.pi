@@ -1,0 +1,235 @@
+// The pads of a Mac: IOKit's HID devices, found without opening anything, opened without taking them from anyone, and read by asking
+// for the last value of every element. A device that is gone is known by its id, which IOKit then no longer finds.
+import { chromiumId, padIds } from "./decode"
+import {
+  Reader,
+  closeDevice,
+  deviceOf,
+  elementsOf,
+  hidServices,
+  idOf,
+  inputsOf,
+  numberOf,
+  openDevice,
+  release,
+  releaseService,
+  serviceOf,
+  textOf
+} from "./iokit"
+import { absName, hex } from "./ioctl"
+import { AxisInfo, OpenedPad, PadDevice, PadError, PadInfo, PadSystem } from "./types"
+import { HidControl, HidControls, axisValue, controlsOf, isPad } from "./usages"
+
+/// kIOReturnNotPermitted and kIOReturnNotPrivileged.
+const NOT_PERMITTED: int = 0xe00002e2
+const NOT_PRIVILEGED: int = 0xe00002c1
+
+/// What a path begins with: the id of the device follows.
+const PATH: string = "iokit:"
+
+/// The codes of axes or buttons.
+function codesOf(controls: HidControl[]): int[] {
+  const out: int[] = []
+  for (const c of controls) {
+    out.push(c.code)
+  }
+  return out
+}
+
+/// The axes and buttons of a service that says it is a pad, without opening it.
+function controlsOfService(service: u32): HidControls {
+  const device = deviceOf(service)
+  if (device == 0 as usize) {
+    return { axes: [], buttons: [] }
+  }
+  const elements = elementsOf(device)
+  const controls = controlsOf(inputsOf(elements), numberOf(service, "PrimaryUsage"))
+  release(elements)
+  release(device)
+  return controls
+}
+
+/// What is listed of a service, or null when it is not a pad.
+function infoOf(service: u32): PadInfo? {
+  if (!isPad(numberOf(service, "PrimaryUsagePage"), numberOf(service, "PrimaryUsage"))) {
+    return null
+  }
+  const controls = controlsOfService(service)
+  const vendor = numberOf(service, "VendorID")
+  const product = numberOf(service, "ProductID")
+  if (controls.axes.length < 2 || vendor < 0 || product < 0) {
+    return null
+  }
+  const name = `${textOf(service, "Manufacturer")} ${textOf(service, "Product")}`.trim()
+  return {
+    id: "",
+    legacyId: chromiumId(name, vendor, product),
+    name: name,
+    vendor: vendor,
+    product: product,
+    uniq: textOf(service, "SerialNumber"),
+    phys: hex(numberOf(service, "LocationID"), 8),
+    path: `${PATH}${idOf(service)}`,
+    source: "iokit",
+    axisCodes: codesOf(controls.axes),
+    buttonCodes: codesOf(controls.buttons),
+  }
+}
+
+/// The id in a path, or -1.
+function idIn(path: string): int {
+  const digits = path.slice(PATH.length)
+  if (!path.startsWith(PATH) || digits == "") {
+    return -1
+  }
+  let id = 0
+  for (let i = 0; i < digits.length; i++) {
+    const digit = "0123456789".indexOf(digits.slice(i, i + 1))
+    if (digit < 0) {
+      return -1
+    }
+    id = id * 10 + digit
+  }
+  return id
+}
+
+/// An open pad.
+class MacDevice implements PadDevice {
+  readonly id: int
+  readonly device: usize
+  readonly elements: usize
+  readonly controls: HidControls
+  readonly reader: Reader
+  closed: bool = false
+
+  constructor(id: int, device: usize, elements: usize, controls: HidControls) {
+    this.id = id
+    this.device = device
+    this.elements = elements
+    this.controls = controls
+    this.reader = new Reader(device)
+  }
+
+  public rawAxes(): int[] throws PadError {
+    check()
+    const out: int[] = []
+    for (const c of controls.axes) {
+      out.push(axisValue(c, value(c)))
+    }
+    return out
+  }
+
+  public buttons(): bool[] throws PadError {
+    check()
+    const out: bool[] = []
+    for (const c of controls.buttons) {
+      out.push(value(c) != 0)
+    }
+    return out
+  }
+
+  public close(): void {
+    if (!closed) {
+      closed = true
+      closeDevice(device)
+      release(elements)
+      release(device)
+    }
+  }
+
+  value(control: HidControl): int throws PadError {
+    const v = reader.read(control.element)
+    if (reader.error != 0) {
+      throw new PadError("IO", `${PATH}${id}: could not be read (IOKit's error 0x${hex(reader.error, 8)})`)
+    }
+    return v
+  }
+
+  /// The device is open, and still there: what was sent last would be read of one that is gone too.
+  check(): void throws PadError {
+    if (closed) {
+      throw new PadError("CLOSED", `${PATH}${id} is closed`)
+    }
+    const service = serviceOf(id)
+    if (service == 0) {
+      throw new PadError("DISCONNECTED", `${PATH}${id} is gone`)
+    }
+    releaseService(service)
+  }
+}
+
+/// The pads of this Mac.
+export class MacSystem implements PadSystem {
+  public async scan(): Promise<PadInfo[]> {
+    const infos: PadInfo[] = []
+    for (const service of hidServices()) {
+      const info = infoOf(service)
+      if (info != null) {
+        infos.push(info!)
+      }
+      releaseService(service)
+    }
+    // (in the order of the ports they are in, and of their ids: that of IOKit is none)
+    infos.sort((a: PadInfo, b: PadInfo) => {
+      const x = `${a.phys} ${a.path}`
+      const y = `${b.phys} ${b.path}`
+      return if (x < y) -1 else if (x > y) 1 else 0
+    })
+    const ids = padIds(
+      infos.map((p: PadInfo) => p.vendor),
+      infos.map((p: PadInfo) => p.product),
+      infos.map((p: PadInfo) => p.uniq),
+      infos.map((p: PadInfo) => p.phys)
+    )
+    for (let i = 0; i < infos.length; i++) {
+      infos[i].id = ids[i]
+    }
+    return infos
+  }
+
+  public async open(info: PadInfo): Promise<OpenedPad> throws PadError {
+    const id = idIn(info.path)
+    const service = if (id < 0) 0 as u32 else serviceOf(id)
+    if (service == 0) {
+      throw new PadError("NOT_FOUND", `${info.path} is not there`)
+    }
+    // (a keyboard or a mouse is never opened, whatever path was given)
+    const listed = infoOf(service)
+    const usage = numberOf(service, "PrimaryUsage")
+    const device = if (listed == null) 0 as usize else deviceOf(service)
+    releaseService(service)
+    if (listed == null || device == 0 as usize) {
+      throw new PadError("NOT_A_PAD", `${info.path} is not a joystick: not opened`)
+    }
+    const error = openDevice(device)
+    if (error != 0) {
+      release(device)
+      const denied = error == NOT_PERMITTED || error == NOT_PRIVILEGED
+      throw new PadError(
+        if (denied) "PERMISSION_DENIED" else "IO",
+        `${info.path} could not be opened (IOKit's error 0x${hex(error, 8)})`
+      )
+    }
+    const elements = elementsOf(device)
+    const controls = controlsOf(inputsOf(elements), usage)
+    const axes: AxisInfo[] = []
+    for (let i = 0; i < controls.axes.length; i++) {
+      const c = controls.axes[i]
+      axes.push({
+        index: i,
+        code: c.code,
+        name: absName(c.code),
+        minimum: if (c.hat < 0) c.element.minimum else -1,
+        maximum: if (c.hat < 0) c.element.maximum else 1,
+        flat: 0,
+        fuzz: 0,
+      })
+    }
+    return { axes: axes, device: new MacDevice(id, device, elements, controls) }
+  }
+}
+
+/// The pads of this machine (IOKit).
+export function defaultSystem(): PadSystem {
+  return new MacSystem()
+}

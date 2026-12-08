@@ -60,7 +60,10 @@ jobs:
         if: ${{ !matrix.linux }}
         run: |
           echo "::warning::evdev.pi, posix.pi, sysfs.pi, system.linux.pi, spike/ and their tests aren't linted on ${{ matrix.target }}: Linux only."
-          pikoc lint index.pi types.pi pad.pi watch.pi fake.pi decode.pi ioctl.pi system.pi unsupported.pi decode.test.pi pad.test.pi watch.test.pi unsupported.test.pi
+          pikoc lint index.pi types.pi pad.pi watch.pi fake.pi decode.pi ioctl.pi system.pi unsupported.pi usages.pi decode.test.pi pad.test.pi watch.test.pi unsupported.test.pi usages.test.pi
+      - name: Lint (the macOS backend)
+        if: ${{ startsWith(matrix.target, 'macos') }}
+        run: pikoc lint iokit.macos.pi system.macos.pi
       - name: Tests
         if: ${{ matrix.linux }}
         run: |
@@ -70,7 +73,7 @@ jobs:
         if: ${{ !matrix.linux }}
         run: |
           echo "::warning::evdev.test.pi and the spike's tests are skipped on ${{ matrix.target }}: they need Linux (a sysfs tree, evdev)."
-          pikoc test decode.test.pi pad.test.pi watch.test.pi unsupported.test.pi | tee "$RUNNER_TEMP/test.log"
+          pikoc test decode.test.pi pad.test.pi watch.test.pi unsupported.test.pi usages.test.pi | tee "$RUNNER_TEMP/test.log"
           bash .github/tests-ran.sh "$RUNNER_TEMP/test.log"
       - name: A program using the package links
         run: pikoc build examples/pad-monitor.pi -o "$RUNNER_TEMP/pad-monitor${{ startsWith(matrix.target, 'windows') && '.exe' || '' }}"

@@ -1,0 +1,130 @@
+// What a HID device's elements are called by Linux (hid-input.c), so that a pad's axes and buttons have the same numbers on macOS as on
+// Linux: an axis or a button keeps its place when the radio is moved from one to the other. Pure: no device is touched here.
+import { BTN_GAMEPAD, BTN_JOYSTICK, BTN_TRIGGER_HAPPY } from "./ioctl"
+
+/// The usage pages of the elements a pad has.
+const GENERIC_DESKTOP: int = 0x01
+const SIMULATION: int = 0x02
+const BUTTON: int = 0x09
+
+/// The usages of a device (generic desktop) that make it a pad.
+const JOYSTICK: int = 0x04
+const GAMEPAD: int = 0x05
+const MULTI_AXIS: int = 0x08
+
+/// The hat switch, and the first of its two axes (`ABS_HAT0X`).
+const HAT: int = 0x39
+const ABS_HAT0X: int = 0x10
+
+/// One input element of a device, as its report descriptor declares it.
+export struct HidElement {
+  /// What it is read by (the system's handle of it).
+  handle: int
+  page: int
+  usage: int
+  minimum: int
+  maximum: int
+}
+
+/// An axis or a button made of an element: its Linux code, and for a hat which of its two axes (0: left and right, 1: up and down),
+/// -1 for what is not a hat.
+export struct HidControl {
+  element: HidElement
+  code: int
+  hat: int
+}
+
+/// The axes (ascending by code) and the buttons of a pad.
+export struct HidControls {
+  axes: HidControl[]
+  buttons: HidControl[]
+}
+
+/// Whether the device's own usage says it is a pad.
+export function isPad(page: int, usage: int): bool {
+  return page == GENERIC_DESKTOP && (usage == JOYSTICK || usage == GAMEPAD || usage == MULTI_AXIS)
+}
+
+/// The ABS code Linux begins from for an element, or -1 when it is not an axis. (X to RZ, slider, dial and wheel are 0x30 to 0x38.)
+function absOf(page: int, usage: int): int {
+  if (page == GENERIC_DESKTOP) {
+    return if (usage >= 0x30 && usage <= 0x38) usage - 0x30 else -1
+  }
+  if (page != SIMULATION) {
+    return -1
+  }
+  return match (usage) {
+    0xba => 7,
+    0xbb => 6,
+    0xc4 => 9,
+    0xc5 => 10,
+    0xc8 => 8,
+    _ => -1,
+  }
+}
+
+/// The key code of button `usage` (1-based): the device's own range, then BTN_TRIGGER_HAPPY for the 17th on.
+function keyOf(usage: int, padUsage: int): int {
+  const n = usage - 1
+  if (n >= 16) {
+    return BTN_TRIGGER_HAPPY + n - 16
+  }
+  return (if (padUsage == GAMEPAD) BTN_GAMEPAD else BTN_JOYSTICK) + n
+}
+
+function taken(axes: HidControl[], code: int): bool {
+  for (const a of axes) {
+    if (a.code == code) {
+      return true
+    }
+  }
+  return false
+}
+
+/// `code`, or the next one that no axis has yet (a radio's second slider has the usage of the first).
+function freeFrom(axes: HidControl[], code: int): int {
+  let free = code
+  while (taken(axes, free)) {
+    free += 1
+  }
+  return free
+}
+
+/// The axes and buttons of a device whose own usage is `padUsage`, from its elements in the order it declares them.
+export function controlsOf(elements: HidElement[], padUsage: int): HidControls {
+  const axes: HidControl[] = []
+  const buttons: HidControl[] = []
+  for (const e of elements) {
+    const abs = absOf(e.page, e.usage)
+    if (abs >= 0) {
+      axes.push({ element: e, code: freeFrom(axes, abs), hat: -1 })
+    } else if (e.page == GENERIC_DESKTOP && e.usage == HAT) {
+      const first = freeFrom(axes, ABS_HAT0X)
+      axes.push({ element: e, code: first, hat: 0 })
+      axes.push({ element: e, code: first + 1, hat: 1 })
+    } else if (e.page == BUTTON && e.usage > 0) {
+      buttons.push({ element: e, code: keyOf(e.usage, padUsage), hat: -1 })
+    }
+  }
+  axes.sort((a: HidControl, b: HidControl) => a.code - b.code)
+  buttons.sort((a: HidControl, b: HidControl) => a.code - b.code)
+  return { axes: axes, buttons: buttons }
+}
+
+const HAT_X: int[] = [0, 1, 1, 1, 0, -1, -1, -1]
+const HAT_Y: int[] = [-1, -1, 0, 1, 1, 1, 0, -1]
+
+/// What an axis says when its element says `value`: the value, or for a hat -1, 0 or 1 (it declares 4 or 8 directions, clockwise from
+/// up; any other value is the middle).
+export function axisValue(control: HidControl, value: int): int {
+  if (control.hat < 0) {
+    return value
+  }
+  const e = control.element
+  const step = if (e.maximum - e.minimum == 3) 2 else 1
+  const at = (value - e.minimum) * step
+  if (at < 0 || at > 7) {
+    return 0
+  }
+  return if (control.hat == 0) HAT_X[at] else HAT_Y[at]
+}

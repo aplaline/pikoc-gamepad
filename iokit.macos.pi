@@ -1,0 +1,298 @@
+// The calls of IOKit and CoreFoundation that pads are read by (macOS). The frameworks are opened with dlopen, as pikoc's runtime opens
+// Security.framework (decision 347): pikoc can't link frameworks. Their objects are passed on as addresses (0 is none).
+import { HidElement } from "./usages"
+
+@link("dl")
+extern "C" {
+  function dlopen(path: string, flags: c_int): ptr<void>?
+  function dlsym(handle: ptr<void>?, name: string): ptr<void>?
+}
+
+/// RTLD_NOW | RTLD_LOCAL.
+const RTLD: int = 0x2 | 0x4
+const IOKIT: string = "/System/Library/Frameworks/IOKit.framework/IOKit"
+const CORE_FOUNDATION: string = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+/// kCFStringEncodingUTF8, kCFNumberSInt64Type.
+const UTF8: int = 0x08000100
+const SINT64: int = 4
+/// The types of an element that is input (kIOHIDElementTypeInput_Misc, _Button and _Axis).
+const INPUT_FIRST: int = 1
+const INPUT_LAST: int = 3
+
+type OfText = extern "C" (text: string) => usize
+type OfId = extern "C" (id: u64) => usize
+type MatchAll = extern "C" (port: u32, matching: usize, iterator: ptr<u8>) => c_int
+type MatchOne = extern "C" (port: u32, matching: usize) => u32
+type Next = extern "C" (iterator: u32) => u32
+type Free = extern "C" (object: u32) => c_int
+type EntryId = extern "C" (entry: u32, id: ptr<u8>) => c_int
+type Property = extern "C" (entry: u32, key: usize, allocator: usize, options: u32) => usize
+type MakeDevice = extern "C" (allocator: usize, service: u32) => usize
+type UseDevice = extern "C" (device: usize, options: u32) => c_int
+type Elements = extern "C" (device: usize, matching: usize, options: u32) => usize
+type GetValue = extern "C" (device: usize, element: usize, value: ptr<u8>) => c_int
+type ToU32 = extern "C" (object: usize) => u32
+type ToIndex = extern "C" (object: usize) => isize
+type MakeText = extern "C" (allocator: usize, text: string, encoding: u32) => usize
+type GetText = extern "C" (text: usize, buffer: ptr<u8>, size: isize, encoding: u32) => u8
+type GetNumber = extern "C" (number: usize, type: isize, out: ptr<u8>) => u8
+type ToType = extern "C" (object: usize) => usize
+type TypeId = extern "C" () => usize
+type Release = extern "C" (object: usize) => void
+type At = extern "C" (array: usize, index: isize) => usize
+
+/// Where the calls are.
+class Library {
+  readonly handle: ptr<void>?
+  /// Whether one that was asked for isn't there.
+  public missing: bool = false
+
+  constructor(path: string) {
+    this.handle = unsafe { dlopen(path, RTLD as c_int) }
+  }
+
+  /// The address of a call.
+  public find(name: string): ptr<void>? {
+    const found = unsafe { dlsym(handle, name) }
+    if (handle == null || found == null) {
+      missing = true
+      return null
+    }
+    return found
+  }
+}
+
+const io = new Library(IOKIT)
+const cf = new Library(CORE_FOUNDATION)
+
+function symbol(library: Library, name: string): ptr<void> {
+  const found = library.find(name)
+  if (found == null) {
+    panic(`gamepad: macOS has no ${name}`)
+  }
+  return found!
+}
+
+/// The little-endian number in the first 8 bytes of `b`.
+function number64(b: Uint8Array): int {
+  let n = 0
+  for (let i = 7; i >= 0; i--) {
+    n = (n << 8) | (b[i] as int)
+  }
+  return n
+}
+
+/// A property of a service, as CoreFoundation gives it (0: it has none); to be released.
+function property(service: u32, key: string): usize {
+  unsafe {
+    const makeText = symbol(cf, "CFStringCreateWithCString") as MakeText
+    const get = symbol(io, "IORegistryEntryCreateCFProperty") as Property
+    const name = makeText(0 as usize, key, UTF8 as u32)
+    const value = get(service, name, 0 as usize, 0 as u32)
+    release(name)
+    return value
+  }
+}
+
+/// Lets go of a CoreFoundation object.
+export function release(object: usize): void {
+  if (object != 0 as usize) {
+    unsafe {
+      const free = symbol(cf, "CFRelease") as Release
+      free(object)
+    }
+  }
+}
+
+/// Lets go of a service.
+export function releaseService(service: u32): void {
+  unsafe {
+    const free = symbol(io, "IOObjectRelease") as Free
+    free(service)
+  }
+}
+
+/// Whether an object is of a type.
+function isOf(object: usize, type: string): bool {
+  unsafe {
+    const typeOf = symbol(cf, "CFGetTypeID") as ToType
+    const wanted = symbol(cf, type) as TypeId
+    return typeOf(object) == wanted()
+  }
+}
+
+/// A property that is words ("" when there is none).
+export function textOf(service: u32, key: string): string {
+  const value = property(service, key)
+  if (value == 0 as usize) {
+    return ""
+  }
+  let out = ""
+  if (isOf(value, "CFStringGetTypeID")) {
+    const buffer = new Uint8Array(512)
+    unsafe {
+      const get = symbol(cf, "CFStringGetCString") as GetText
+      if (get(value, ptr.bytes(buffer), 512 as isize, UTF8 as u32) != 0) {
+        out = string.fromCBytes(buffer)
+      }
+    }
+  }
+  release(value)
+  return out
+}
+
+/// A property that is a number (-1 when there is none).
+export function numberOf(service: u32, key: string): int {
+  const value = property(service, key)
+  if (value == 0 as usize) {
+    return -1
+  }
+  let out = -1
+  if (isOf(value, "CFNumberGetTypeID")) {
+    const bytes = new Uint8Array(8)
+    unsafe {
+      const get = symbol(cf, "CFNumberGetValue") as GetNumber
+      if (get(value, SINT64 as isize, ptr.bytes(bytes)) != 0) {
+        out = number64(bytes)
+      }
+    }
+  }
+  release(value)
+  return out
+}
+
+/// The HID devices there are now, each to be released.
+export function hidServices(): u32[] {
+  const found: u32[] = []
+  const at = new Uint8Array(8)
+  unsafe {
+    const matching = symbol(io, "IOServiceMatching") as OfText
+    const all = symbol(io, "IOServiceGetMatchingServices") as MatchAll
+    const next = symbol(io, "IOIteratorNext") as Next
+    // (the main port is 0; the call takes the matching dictionary)
+    if (all(0 as u32, matching("IOHIDDevice"), ptr.bytes(at)) != 0) {
+      return found
+    }
+    const iterator = number64(at) as u32
+    let service = next(iterator)
+    while (service != 0) {
+      found.push(service)
+      service = next(iterator)
+    }
+    releaseService(iterator)
+  }
+  return found
+}
+
+/// A service's id: no two have the same, not even one after the other, until the computer is started again.
+export function idOf(service: u32): int {
+  const id = new Uint8Array(8)
+  unsafe {
+    const get = symbol(io, "IORegistryEntryGetRegistryEntryID") as EntryId
+    get(service, ptr.bytes(id))
+  }
+  return number64(id)
+}
+
+/// The service of an id, to be released (0: it is gone).
+export function serviceOf(id: int): u32 {
+  unsafe {
+    const matching = symbol(io, "IORegistryEntryIDMatching") as OfId
+    const one = symbol(io, "IOServiceGetMatchingService") as MatchOne
+    return one(0 as u32, matching(id as u64))
+  }
+}
+
+/// The device of a service, not opened (0: none); to be released.
+export function deviceOf(service: u32): usize {
+  unsafe {
+    const make = symbol(io, "IOHIDDeviceCreate") as MakeDevice
+    return make(0 as usize, service)
+  }
+}
+
+/// Opens a device, without taking it from anyone. 0, or IOKit's error.
+export function openDevice(device: usize): int {
+  unsafe {
+    const open = symbol(io, "IOHIDDeviceOpen") as UseDevice
+    return (open(device, 0 as u32) as int) & 0xffffffff
+  }
+}
+
+/// Closes a device.
+export function closeDevice(device: usize): void {
+  unsafe {
+    const close = symbol(io, "IOHIDDeviceClose") as UseDevice
+    close(device, 0 as u32)
+  }
+}
+
+/// The elements of a device, to be released when they are not read any more (0: none).
+export function elementsOf(device: usize): usize {
+  unsafe {
+    const copy = symbol(io, "IOHIDDeviceCopyMatchingElements") as Elements
+    return copy(device, 0 as usize, 0 as u32)
+  }
+}
+
+/// What the input elements among them are.
+export function inputsOf(elements: usize): HidElement[] {
+  const out: HidElement[] = []
+  if (elements == 0 as usize) {
+    return out
+  }
+  unsafe {
+    const count = symbol(cf, "CFArrayGetCount") as ToIndex
+    const at = symbol(cf, "CFArrayGetValueAtIndex") as At
+    const typeOf = symbol(io, "IOHIDElementGetType") as ToU32
+    const page = symbol(io, "IOHIDElementGetUsagePage") as ToU32
+    const usage = symbol(io, "IOHIDElementGetUsage") as ToU32
+    const minimum = symbol(io, "IOHIDElementGetLogicalMin") as ToIndex
+    const maximum = symbol(io, "IOHIDElementGetLogicalMax") as ToIndex
+    const n = count(elements) as int
+    for (let i = 0; i < n; i++) {
+      const e = at(elements, i as isize)
+      const type = typeOf(e) as int
+      if (type >= INPUT_FIRST && type <= INPUT_LAST) {
+        out.push({
+          handle: e as int,
+          page: page(e) as int,
+          usage: usage(e) as int,
+          minimum: minimum(e) as int,
+          maximum: maximum(e) as int,
+        })
+      }
+    }
+  }
+  return out
+}
+
+/// What reads the values of an open device.
+export class Reader {
+  readonly device: usize
+  readonly get: GetValue
+  readonly toInt: ToIndex
+  readonly out: Uint8Array = new Uint8Array(8)
+  /// IOKit's error of the last read (0: none).
+  public error: int = 0
+
+  constructor(device: usize) {
+    this.device = device
+    this.get = unsafe { symbol(io, "IOHIDDeviceGetValue") as GetValue }
+    this.toInt = unsafe { symbol(io, "IOHIDValueGetIntegerValue") as ToIndex }
+  }
+
+  /// The last value the device sent of an element.
+  public read(element: HidElement): int {
+    const get = this.get
+    const toInt = this.toInt
+    unsafe {
+      error = (get(device, element.handle as usize, ptr.bytes(out)) as int) & 0xffffffff
+      const value = number64(out)
+      if (error != 0 || value == 0) {
+        return 0
+      }
+      return toInt(value as usize) as int
+    }
+  }
+}
