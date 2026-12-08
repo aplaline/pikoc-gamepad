@@ -2,7 +2,7 @@
 
 Game controllers for [Pikoc](https://github.com/aplaline/pikoc): list the pads that are plugged in, open one, and ask it what it says **now**, 50 times a second if you like. A radio that works as a USB joystick (a TX16S in "Joystick (HID)" mode) is a pad.
 
-Status: **Linux** (evdev) and **macOS** (IOKit; not yet tried with a real pad). On every other platform a program using the package builds and runs, finds no pads, and `openPad` fails with `UNSUPPORTED`; a Windows backend comes later behind the same API. Axes and buttons have the same numbers on macOS as on Linux.
+Status: **Linux** (evdev) and **macOS** (IOKit; tried with a TX16S). On every other platform a program using the package builds and runs, finds no pads, and `openPad` fails with `UNSUPPORTED`; a Windows backend comes later behind the same API. Axes and buttons have the same numbers on macOS as on Linux.
 
 It is the native piece behind the drone configurator's joystick reader. It doesn't depend on it and works in any Pikoc program.
 
